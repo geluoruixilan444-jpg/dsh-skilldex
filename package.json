@@ -1,0 +1,57 @@
+{
+  "name": "dsh-skilldex",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness 的 Skill 图鉴：扫描本机已装 skill（用户级 + 插件自带），解析 frontmatter，做重复检测与健康体检，并给出唤起口令。A local skill index for DeepSeek Harness: list, search, dedupe and lint installed skills.",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "skilldex": "./bin/skilldex.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./lib/*": "./lib/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "bin",
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "skill",
+    "skilldex",
+    "cordis"
+  ],
+  "scripts": {
+    "test": "node --test test",
+    "check": "node --check index.js && node --check bin/skilldex.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geluoruixilan444-jpg/dsh-skilldex.git"
+  },
+  "homepage": "https://github.com/geluoruixilan444-jpg/dsh-skilldex#readme",
+  "bugs": {
+    "url": "https://github.com/geluoruixilan444-jpg/dsh-skilldex/issues"
+  },
+  "license": "MIT"
+}
