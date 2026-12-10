@@ -3,8 +3,9 @@
  *
  * 做两件事：
  *   1. 把图鉴数据以 JSON 暴露给设置页卡片（GET /dsh-skilldex/atlas.json）。
- *   2. 数据优先来自宿主自己的 `ctx.skills`（唯一权威来源：插件自带的 skill 由各自的
- *      provider 注册，落在哪个目录没有统一约定），宿主服务不可用或没有时才退回扫盘。
+ *   2. 数据是**并集**：宿主 `ctx.skills.list()` + 扫盘。实测宿主不带 scope 调用时只返回
+ *      provider 注册的那部分（本机 16 个），文件系统来源的用户级 skill 它不返回；
+ *      反过来 provider 动态注册的 skill 又不在任何约定目录里。两边都不能单用。
  *
  * 约束与 dsh-liftoff 一致：不 import 任何 DSH 包，webServer 用 ctx.inject 迟到接入，
  * 任何失败都只 warn —— 图鉴挂了不能连累 DSH 起来。
