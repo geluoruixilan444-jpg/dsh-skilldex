@@ -20,7 +20,7 @@ $ skilldex list
 
 五个命令：`list` / `search` / `doctor` / `dup` / `show`，加设置页里的一张「Skill 图鉴」卡片。
 
-## 数据从哪来（0.3.0 重写）
+## 数据从哪来（2.0.0 重写）
 
 **优先问宿主**：`ctx.skills.list()` 是唯一权威来源 —— 插件自带的 skill 由各自的 provider 注册，落在哪个目录没有统一约定，扫盘只能猜。
 
@@ -90,7 +90,7 @@ node --check index.js && node --check client.js
 
 兼容区间写在 `engines.dsh`（宿主只读这个字段；`dsh.compatibility` 是被忽略的死字段）。`files` 里带上了 `test`，所以装出来的包能按自身声明验收。
 
-## 0.3.0 修了什么
+## 2.0.0 修了什么
 
 数据源从"扫目录猜"改成"问宿主 + 四布局兜底"（21 个 skill 曾被报成 5 个）；`list` 遇到杂项目录不再崩；搜索从字面子串改成有排序 + 中英桥接；图鉴接口加上 loopback/同源/方法校验；`frontmatter` 支持块标量与引号内 `#`；查重剔套话；软链接不再静默丢弃；卡片读不到数据时如实报错（以前显示"还没装任何 skill"并卡在"刷新中"）；兼容字段改到 `engines.dsh`；`test/` 进发布包。
 

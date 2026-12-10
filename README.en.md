@@ -4,7 +4,7 @@ A **skill index** for DeepSeek Harness: everything installed on this machine —
 
 It answers "what capabilities does this machine actually have".
 
-## Data source (rewritten in 0.3.0)
+## Data source (rewritten in 2.0.0)
 
 Ask the host first: `ctx.skills.list()` is the only authoritative catalog, because plugin-provided skills are registered by their own providers and there is no single directory convention.
 
