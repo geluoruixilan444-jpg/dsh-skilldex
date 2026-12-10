@@ -1,6 +1,6 @@
 {
   "name": "dsh-skilldex",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "DeepSeek Harness 的 Skill 图鉴：扫描本机已装 skill（用户级 + 插件自带），解析 frontmatter，做重复检测与健康体检，并给出唤起口令。A local skill index for DeepSeek Harness: list, search, dedupe and lint installed skills.",
   "type": "module",
   "main": "index.js",
@@ -19,6 +19,7 @@
     "client.js",
     "bin",
     "lib",
+    "test",
     "cordis.patch.yml",
     "README.md",
     "README.en.md",
@@ -34,13 +35,11 @@
       "inject": [
         "@deepseek-ai/dsh-client-runtime"
       ]
-    },
-    "compatibility": {
-      "dsh": ">=0.2.0-rc.1 <0.3.0-0"
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
   },
   "keywords": [
     "dsh",
@@ -51,8 +50,8 @@
     "cordis"
   ],
   "scripts": {
-    "test": "node --test test",
-    "check": "node --check index.js && node --check bin/skilldex.mjs"
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check bin/skilldex.mjs"
   },
   "repository": {
     "type": "git",

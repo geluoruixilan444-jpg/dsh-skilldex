@@ -1,108 +1,98 @@
 # dsh-skilldex
 
-DeepSeek Harness 的 **Skill 图鉴**：把本机装过的 skill 列清楚，顺手告诉你哪些坏了、哪些装重了。
+DeepSeek Harness 的 **Skill 图鉴**：把本机已装的 skill 摊开给你看 —— 有哪些、谁带的、什么时候该用哪个、装重了没、写坏了没 —— 并且能一键复制唤起口令。
 
-装了一堆 skill 转头就忘——这个工具解决的就是这件事。
-
-> English: see [README.en.md](./README.en.md)
+不是"再装一个 skill 管理器"，而是**回答"我这台机器上到底有什么能力"**。
 
 ## 它做什么
 
-扫描两个来源，合成一份清单：
+真机输出（21 个 skill，来自 4 个用户级 + 17 个插件自带）：
 
-1. **用户级**：`$DSH_HOME/skills/<名字>/SKILL.md`
-2. **插件自带**：`<profile>/node_modules/<包>/.dsh/skills/<名字>/SKILL.md`（含 `@scope/pkg`）
+```text
+$ skilldex list
+已装 skill 21 个（来源：user + plugins）
 
-然后提供五个动作：
+  code-review-loop
+    审查代码、审计插件、发布前验收时用的流程：先验失效链、对抗性评审要能复现、审计发布物而不是源码。
+    何时用: 要做代码审查、代码审计、发布前验收，或者一轮改动之后判断「是不是真的好了」时。
+    用户级 · 1289 字 · code-review-loop
+```
 
-| 命令 | 作用 |
-| --- | --- |
-| `skilldex list` | 列出全部 skill：名字、说明、来源、正文字数 |
-| `skilldex search <关键词>` | 按名字或描述搜 |
-| `skilldex doctor` | 体检：缺 description、没有 frontmatter、名字与目录不符、空壳 |
-| `skilldex dup` | 重复检测：同名（用户级覆盖了插件自带）、描述相近（装了等于白装） |
-| `skilldex show <名字>` | 详情 + **唤起口令**（复制给 DSH 就能用） |
+五个命令：`list` / `search` / `doctor` / `dup` / `show`，加设置页里的一张「Skill 图鉴」卡片。
+
+## 数据从哪来（0.3.0 重写）
+
+**优先问宿主**：`ctx.skills.list()` 是唯一权威来源 —— 插件自带的 skill 由各自的 provider 注册，落在哪个目录没有统一约定，扫盘只能猜。
+
+宿主不在时（CLI、冷装、服务缺失）退回扫盘，按真机上出现过的**四种布局**扫：
+
+| 布局 | 实例 |
+|---|---|
+| `<包>/skills/<名字>/SKILL.md` | `dsh-univer-office` 的 12 个、`@liustack/modlens`、`@liustack/modsearch` |
+| `<包>/.dsh/skills/<名字>/SKILL.md` | `dsh-meme` |
+| `<包>/dsh/skills/<名字>/SKILL.md` | `treg-dsh` |
+| `<包>/payload/SKILL.md`（单文件包） | `dsh-go-printable-doc` |
+
+外加用户根 `$DSH_HOME/skills`、`~/.agents/skills`，以及当前项目的 `.dsh/skills`、`.agents/skills`。软链接（含 Windows junction）会跟随。
 
 ## 装
 
-    dsh plugin --profile desktop add github:geluoruixilan444-jpg/dsh-skilldex
+```bash
+dsh plugin --profile <profile> add dsh-skilldex
+```
 
-或者只想要 CLI：
-
-    npm i -g dsh-skilldex
+装完重启一下宿主：设置页左侧会多一个「Skill 图鉴」。**只在网页端设置页**可见（`dsh.client.platform = web`），手机原生设置页看不到这张卡。
 
 ## 用
 
-    skilldex list
-    skilldex doctor
-    skilldex dup
-    skilldex show printable-doc
-
-真实的输出长这样：
-
-    已装 skill 3 个（来源：user + plugins）
-
-      douyin-video-watch
-        用户丢来抖音链接（v.douyin.com 短链…）让你看视频内容、判断画面…
-        用户级 · 2262 字 · SKILL.md
-      dsh-meme-maintenance
-        dsh-meme 表情包图库的维护手册：meme_list 查清单、meme_update 改元数据…
-        插件 dsh-meme · 1279 字 · SKILL.md
-
-给程序用的输出加 `--json`：
-
-    skilldex list --json
-    skilldex doctor --json
-    skilldex dup --json
+```bash
+skilldex list [--json] [--limit N]
+skilldex search 打印成 word          # 有排序：名字 > whenToUse > 描述
+skilldex doctor                      # 有问题时退出码 1，能直接进 CI
+skilldex dup                         # 同名 + 同义
+skilldex show code-review-loop       # 详情 + 唤起口令
+```
 
 ## 判定标准（都写在代码里，不藏）
 
-| 检查 | 级别 | 依据 |
-| --- | --- | --- |
-| 没有 frontmatter | 错误 | DSH 认不出它是 skill |
-| 没有 description | 错误 | 模型无法判断何时该用 |
-| description < 20 字 | 警告 | 挑不出来 |
-| 没有 whenToUse | 警告 | 触发边界只能猜 |
-| name 与目录名不符 | 警告 | 唤起时对不上 |
-| 正文 < 80 字 | 警告 | 空壳 |
+**体检 `doctor`** 只报说得清的问题：
 
-重复检测：名字归一化后相同（`_` 与 `-` 视为等价）算同名；描述词袋 Jaccard ≥ 0.45 算同义。
-中文按字切、英文按词切，不依赖任何模型。
+- 没有 frontmatter / 没有 description / description 太薄（<20 字）/ 正文太薄（<80 字）
+- `name` 与目录名不一致
+- 目录里没有 SKILL.md、或链接已断
 
-## 插件形态
+**不报** `whenToUse` 缺失 —— 宿主自带的 office/univer 那些 skill 全都没写它，报它就是制造假警报。它只在卡片和 `list` 里被显示出来帮你挑。
 
-装进 DSH 后（v0.2.0 起），**设置页左侧会多一个「Skill 图鉴」入口**：
+**查重 `dup`**：
 
-- 列出全部已装 skill，标出来源（用户级 / 哪个插件带的）和正文字数
-- 顶部搜索框，按名字或描述过滤
-- 每条两个按钮：**复制唤起口令**、**复制路径**
-- 头部一行体检摘要（几个问题 / 几组重复）
-- 「刷新」重新扫描，不用重启
+- 同名：归一化后名字相同（用户级覆盖插件自带，最常见的坑）
+- 同义：先算「文档频率」，出现在一大片 skill 里的词按套话剔除，再算 Jaccard ≥ 0.5。不剔套话的话，univer 那 12 个 skill 的共用描述会把 docx 和 pptx 判成 58% 重复。
 
-卡片的数据来自宿主已有的只读接口，不新增任何写入通道：
+**搜索**：中文按二元组切词（单字太泛），并带一张中↔英词表桥接 —— 插件自带的 skill 大多是英文描述，用户只会说中文，不桥接的话「做表格」永远命中不了 `office-xlsx`。
 
-    GET /dsh-skilldex/atlas.json
+## 安全
 
-返回 `{ count, skills, missing, issues, duplicates }`。
+图鉴里有本机绝对路径和完整 skill 清单，所以 `/dsh-skilldex/atlas.json` 自己把关：**只放行 loopback 对端**，`Host` 必须是本机名，带了 `Origin` 就必须同源，除 GET/HEAD 一律 405。宿主自己的 token 鉴权只挂在首页和 `/api` 上，插件路由天然在它外面。
 
 ## 已知限制
 
-- **没有"用过几次"统计**。DSH 目前不记录 skill 调用；会话存档是 zstd 压缩的 JSONL，
-  但里面只有会话头，没有调用明细。要做得等埋点。
+- **没有"用过几次"统计**。DSH 目前不记录 skill 调用；会话存档是 zstd 压缩的 JSONL，硬解出来的数字不可信，所以这个插件不编。
 - 只认 `<目录>/SKILL.md` 这种结构；散放的 `.md` 不会被当成 skill。
-- 插件自带的 skill 只能扫到**当前 profile 下已安装的包**，没装的看不到。
+- 扫盘只覆盖当前 profile（`DSH_PROFILE` / `DSH_PROFILE_DIR` 可改）；别的 profile 里装的东西要换 profile 再跑。
+- 宿主的 `ctx.skills` 不可用时，由 provider 动态注册、文件又不在上面四种布局里的 skill 扫不到。
 
 ## 开发
 
-    node bin/skilldex.mjs list     # 直接跑
-    node --test test               # 单测
+```bash
+node --test test/*.test.mjs   # 34 条，含 12 条回归用例
+node --check index.js && node --check client.js
+```
 
-    index.js        宿主插件：atlas.json 路由
-    bin/skilldex.mjs  CLI 入口
-    lib/discover.js 扫描两个来源
-    lib/frontmatter.js  YAML frontmatter 解析（零依赖）
-    lib/doctor.js   体检规则
-    lib/duplicates.js  重复检测与唤起口令
+兼容区间写在 `engines.dsh`（宿主只读这个字段；`dsh.compatibility` 是被忽略的死字段）。`files` 里带上了 `test`，所以装出来的包能按自身声明验收。
+
+## 0.3.0 修了什么
+
+数据源从"扫目录猜"改成"问宿主 + 四布局兜底"（21 个 skill 曾被报成 5 个）；`list` 遇到杂项目录不再崩；搜索从字面子串改成有排序 + 中英桥接；图鉴接口加上 loopback/同源/方法校验；`frontmatter` 支持块标量与引号内 `#`；查重剔套话；软链接不再静默丢弃；卡片读不到数据时如实报错（以前显示"还没装任何 skill"并卡在"刷新中"）；兼容字段改到 `engines.dsh`；`test/` 进发布包。
 
 ## License
 

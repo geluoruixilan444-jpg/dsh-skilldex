@@ -8,6 +8,7 @@
  * 数据全部来自宿主已有的只读接口：GET /dsh-skilldex/atlas.json
  *
  * 铁律：这个模块任何一步失败都只影响这张卡片，不能把设置页搞崩。
+ * 而且失败必须**说出来** —— 读不到数据时显示"读取失败"，绝不显示"还没装任何 skill"。
  */
 window.__ModuleLoader__.load({
   id: 'dsh-skilldex',
@@ -17,7 +18,7 @@ window.__ModuleLoader__.load({
     var React = require('react')
     var h = React.createElement
 
-    window.__DSH_SKILLDEX_CLIENT__ = 'v1'
+    window.__DSH_SKILLDEX_CLIENT__ = 'v2'
 
     var ATLAS_URL = '/dsh-skilldex/atlas.json'
 
@@ -46,6 +47,7 @@ window.__ModuleLoader__.load({
         cursor: 'pointer',
         fontSize: '12px',
       },
+      list: { maxHeight: '60vh', overflowY: 'auto', paddingRight: '4px' },
       card: {
         border: '1px solid rgba(128,128,128,0.25)',
         borderRadius: '10px',
@@ -60,58 +62,68 @@ window.__ModuleLoader__.load({
         border: '1px solid rgba(128,128,128,0.35)',
         opacity: 0.85,
       },
-      desc: { opacity: 0.78, margin: '6px 0 10px' },
+      desc: { opacity: 0.78, margin: '6px 0 6px' },
+      when: { opacity: 0.66, margin: '0 0 10px', fontSize: '12px' },
       warn: { color: '#d97706' },
       err: { color: '#dc2626' },
       empty: { opacity: 0.6, padding: '16px 0' },
     }
 
-    /** 读 JSON；任何失败都返回 { error }，绝不 throw。 */
+    /** 读 JSON；HTTP 非 2xx 和网络失败都变成 rejected promise（绝不悄悄吞掉）。 */
     function readJson(url) {
-      return fetch(url, { cache: 'no-store' }).then(
-        function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status)
-          return res.json()
-        },
-        function (error) {
-          return { error: String((error && error.message) || error) }
-        },
-      )
+      return fetch(url, { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        return res.json()
+      })
     }
 
-    /** 复制到剪贴板；失败时退回选中提示，不抛错。 */
+    /** 复制到剪贴板；返回 Promise<boolean>，失败不抛错。 */
     function copyText(text) {
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text)
-          return true
+          return navigator.clipboard.writeText(text).then(
+            function () { return true },
+            function () { return false },
+          )
         }
       } catch (error) {
-        /* 忽略 */
+        /* 忽略：走下面的 fallback */
       }
-      return false
+      return Promise.resolve(false)
     }
 
     /** 一行摘要：问题 / 重复。 */
     function summary(atlas) {
       if (!atlas) return null
       var issues = Array.isArray(atlas.issues) ? atlas.issues.length : 0
+      var missing = Array.isArray(atlas.missing) ? atlas.missing.length : 0
       var dups = atlas.duplicates && Array.isArray(atlas.duplicates.sameName) ? atlas.duplicates.sameName.length : 0
-      if (issues === 0 && dups === 0) return h('span', { style: { opacity: 0.6 } }, '体检无问题')
+      if (issues === 0 && dups === 0 && missing === 0) return h('span', { style: { opacity: 0.6 } }, '体检无问题')
       return h(
         'span',
         { style: S.warn },
-        [issues > 0 ? issues + ' 个问题' : null, dups > 0 ? dups + ' 组重复' : null].filter(Boolean).join(' · '),
+        [issues > 0 ? issues + ' 个问题' : null, missing > 0 ? missing + ' 个坏目录' : null, dups > 0 ? dups + ' 组重复' : null].filter(Boolean).join(' · '),
       )
     }
 
     /** 一张 skill 卡片。 */
     function SkillCard(props) {
       var s = props.skill
-      var origin = s.origin === 'user' ? '用户级' : '插件 ' + s.origin
-      var copied = React.useState(false)
-      var isCopied = copied[0]
-      var setCopied = copied[1]
+      var origin = s.origin === 'user' || s.origin === 'agents' ? '用户级' : (s.origin === 'project' ? '项目级' : '插件 ' + s.origin)
+      var copied = React.useState('')
+      var state = copied[0]
+      var setState = copied[1]
+
+      function flash(key, ok) {
+        setState(ok ? key + ':ok' : key + ':fail')
+        setTimeout(function () { setState('') }, 1600)
+      }
+      function label(key, idle, okText, failText) {
+        if (state === key + ':ok') return okText
+        if (state === key + ':fail') return failText
+        return idle
+      }
+
       return h(
         'div',
         { style: S.card },
@@ -120,9 +132,11 @@ window.__ModuleLoader__.load({
           { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
           h('span', { style: S.name }, s.name),
           h('span', { style: S.badge }, origin),
-          Number(s.bodyChars) > 0 ? h('span', { style: { opacity: 0.45, fontSize: '11px' } }, String(s.bodyChars) + ' 字') : null,
+          s.bodyChars === null || s.bodyChars === undefined ? null : h('span', { style: { opacity: 0.45, fontSize: '11px' } }, String(s.bodyChars) + ' 字'),
         ),
         h('div', { style: S.desc }, s.description || '(没有 description)'),
+        s.whenToUse ? h('div', { style: S.when }, '何时用：' + s.whenToUse) : null,
+        h('div', { style: { marginBottom: '8px', opacity: 0.5, fontSize: '12px', fontFamily: 'ui-monospace, Consolas, monospace' } }, s.invocation || '用 ' + s.name + ' skill <要做的事>'),
         h(
           'div',
           { style: { display: 'flex', gap: '8px' } },
@@ -131,20 +145,20 @@ window.__ModuleLoader__.load({
             {
               style: S.btn,
               onClick: function () {
-                var ok = copyText(s.invocation || '用 ' + s.name + ' skill ')
-                setCopied(ok)
-                setTimeout(function () { setCopied(false) }, 1500)
+                copyText(s.invocation || '用 ' + s.name + ' skill ').then(function (ok) { flash('invoke', ok) })
               },
             },
-            isCopied ? '已复制口令' : '复制唤起口令',
+            label('invoke', '复制唤起口令', '已复制口令', '复制失败'),
           ),
           h(
             'button',
             {
               style: S.btn,
-              onClick: function () { copyText(String(s.file || '')) },
+              onClick: function () {
+                copyText(String(s.file || '')).then(function (ok) { flash('path', ok) })
+              },
             },
-            '复制路径',
+            label('path', '复制路径', '已复制路径', '复制失败'),
           ),
         ),
       )
@@ -161,13 +175,24 @@ window.__ModuleLoader__.load({
       var ls = React.useState('')
       var loading = ls[0]
       var setLoading = ls[1]
+      var es = React.useState('')
+      var error = es[0]
+      var setError = es[1]
 
       var load = React.useCallback(function () {
         setLoading('loading')
-        readJson(ATLAS_URL).then(function (data) {
-          setAtlas(data)
-          setLoading('')
-        })
+        return readJson(ATLAS_URL)
+          .then(function (data) {
+            if (data && data.error) throw new Error(String(data.error))
+            setAtlas(data)
+            setError('')
+            setLoading('')
+          })
+          .catch(function (err) {
+            setAtlas(null)
+            setError(String((err && err.message) || err))
+            setLoading('')
+          })
       }, [])
 
       React.useEffect(function () {
@@ -178,7 +203,7 @@ window.__ModuleLoader__.load({
       var kw = query.trim().toLowerCase()
       var shown = kw
         ? skills.filter(function (s) {
-            return (String(s.name) + ' ' + String(s.description || '')).toLowerCase().indexOf(kw) >= 0
+            return (String(s.name) + ' ' + String(s.description || '') + ' ' + String(s.whenToUse || '')).toLowerCase().indexOf(kw) >= 0
           })
         : skills
 
@@ -189,7 +214,7 @@ window.__ModuleLoader__.load({
           'div',
           { style: S.head },
           h('span', { style: S.title }, 'Skill 图鉴'),
-          h('span', { style: { opacity: 0.5 } }, skills.length + ' 个'),
+          h('span', { style: { opacity: 0.5 } }, atlas ? skills.length + ' 个' : '—'),
         ),
         h('div', { style: S.hint }, '本机已装的 skill（用户级 + 插件自带），一键复制唤起口令。'),
         h(
@@ -197,17 +222,19 @@ window.__ModuleLoader__.load({
           { style: S.row },
           h('input', {
             style: S.input,
-            placeholder: '搜索名字或描述…',
+            placeholder: '搜索名字、描述或「何时用」…',
             value: query,
             onChange: function (e) { setQuery(e.target.value) },
           }),
           h('button', { style: S.btn, onClick: load }, loading === 'loading' ? '刷新中' : '刷新'),
         ),
-        atlas && atlas.error ? h('div', { style: S.err }, '读取失败：' + atlas.error) : null,
-        atlas && !atlas.error ? h('div', { style: { marginBottom: '12px' } }, summary(atlas)) : null,
-        shown.length === 0
-          ? h('div', { style: S.empty }, skills.length === 0 ? '这台机器上还没装任何 skill' : '没有匹配的 skill')
-          : shown.map(function (s) { return h(SkillCard, { key: s.name + '|' + s.file, skill: s }) }),
+        error ? h('div', { style: S.err }, '读取失败：' + error + '（图鉴接口没起来，别去重装 skill）') : null,
+        atlas && !error ? h('div', { style: { marginBottom: '12px' } }, summary(atlas)) : null,
+        error
+          ? null
+          : (shown.length === 0
+              ? h('div', { style: S.empty }, kw ? '没有匹配的 skill' : (skills.length === 0 ? '这台机器上还没有可用的 skill' : ''))
+              : h('div', { style: S.list }, shown.map(function (s) { return h(SkillCard, { key: s.name + '|' + s.file, skill: s }) }))),
       )
     }
 
