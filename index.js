@@ -23,6 +23,11 @@ export const inject = []
 /** 路由：图鉴 JSON。 */
 export const ATLAS_ROUTE = '/dsh-skilldex/atlas.json'
 
+/** 图鉴缓存时长（毫秒）：并发请求合并成一次扫描，别让一个网页把事件循环占满。 */
+export const ATLAS_CACHE_MS = 1500
+
+const atlasCache = { at: 0, value: null, inflight: null }
+
 /**
  * 组装图鉴数据（扫盘版；测试与 CLI 直接用这个）。
  * @param {{ env?: Record<string, string | undefined>, homedir?: () => string, cwd?: string }} [opts] 环境覆盖。
@@ -199,12 +204,40 @@ async function respond(req, res, state) {
   }
   let payload
   try {
-    payload = JSON.stringify(await buildAtlasFromHost(state.skills))
+    payload = JSON.stringify(await atlasFor(state.skills))
   } catch (error) {
     writeJson(res, 500, { error: message(error) })
     return
   }
   writeJson(res, 200, payload, String(req.method).toUpperCase() === 'HEAD')
+}
+
+/** 清空图鉴缓存（测试用）。 */
+export function resetAtlasCache() {
+  atlasCache.at = 0
+  atlasCache.value = null
+  atlasCache.inflight = null
+}
+
+/**
+ * 取图鉴：命中缓存就直接给，正在算就复用同一个 promise。
+ * @param {unknown} hostSkills 宿主 skills 服务。
+ * @returns {Promise<Record<string, unknown>>} 图鉴。
+ */
+async function atlasFor(hostSkills) {
+  const now = Date.now()
+  if (atlasCache.value !== null && now - atlasCache.at < ATLAS_CACHE_MS) return atlasCache.value
+  if (atlasCache.inflight !== null) return atlasCache.inflight
+  atlasCache.inflight = buildAtlasFromHost(hostSkills)
+    .then((value) => {
+      atlasCache.value = value
+      atlasCache.at = Date.now()
+      return value
+    })
+    .finally(() => {
+      atlasCache.inflight = null
+    })
+  return atlasCache.inflight
 }
 
 /**

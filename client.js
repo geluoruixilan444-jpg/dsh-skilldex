@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
     var React = require('react')
     var h = React.createElement
 
-    window.__DSH_SKILLDEX_CLIENT__ = 'v2'
+    window.__DSH_SKILLDEX_CLIENT__ = 'v2.0.1'
 
     var ATLAS_URL = '/dsh-skilldex/atlas.json'
 
@@ -48,6 +48,7 @@ window.__ModuleLoader__.load({
         fontSize: '12px',
       },
       list: { maxHeight: '60vh', overflowY: 'auto', paddingRight: '4px' },
+      group: { fontSize: '12px', opacity: 0.55, margin: '4px 0 8px' },
       card: {
         border: '1px solid rgba(128,128,128,0.25)',
         borderRadius: '10px',
@@ -164,6 +165,24 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** 是不是用户自己的 skill（相对"插件自带"而言）。 */
+    function isOwn(s) {
+      return s.origin === 'user' || s.origin === 'agents' || s.origin === 'project'
+    }
+
+    /** 按来源分组渲染：先用户级，再插件自带。 */
+    function renderGroups(list) {
+      var own = []
+      var plugin = []
+      for (var i = 0; i < list.length; i++) (isOwn(list[i]) ? own : plugin).push(list[i])
+      var out = []
+      if (own.length > 0) out.push(h('div', { key: 'head-own', style: S.group }, '用户级（' + own.length + '）'))
+      for (var a = 0; a < own.length; a++) out.push(h(SkillCard, { key: 'o|' + own[a].name + '|' + own[a].file, skill: own[a] }))
+      if (plugin.length > 0) out.push(h('div', { key: 'head-plugin', style: S.group }, '插件自带（' + plugin.length + '）'))
+      for (var b = 0; b < plugin.length; b++) out.push(h(SkillCard, { key: 'p|' + plugin[b].name + '|' + plugin[b].file, skill: plugin[b] }))
+      return out
+    }
+
     /** 设置页主体。 */
     function SettingsPage() {
       var st = React.useState(null)
@@ -234,7 +253,7 @@ window.__ModuleLoader__.load({
           ? null
           : (shown.length === 0
               ? h('div', { style: S.empty }, kw ? '没有匹配的 skill' : (skills.length === 0 ? '这台机器上还没有可用的 skill' : ''))
-              : h('div', { style: S.list }, shown.map(function (s) { return h(SkillCard, { key: s.name + '|' + s.file, skill: s }) }))),
+              : h('div', { style: S.list }, renderGroups(shown))),
       )
     }
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-skilldex",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "DeepSeek Harness 的 Skill 图鉴：扫描本机已装 skill（用户级 + 插件自带），解析 frontmatter，做重复检测与健康体检，并给出唤起口令。A local skill index for DeepSeek Harness: list, search, dedupe and lint installed skills.",
   "type": "module",
   "main": "index.js",
